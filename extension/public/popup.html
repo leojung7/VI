@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VI — Video Intelligence</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup-header">
+        <div class="brand">
+          <span class="brand-mark">V<span>I</span></span>
+          <div>
+            <h1>VI</h1>
+            <p>Video Intelligence</p>
+          </div>
+        </div>
+        <span id="capture-badge" class="badge idle">Idle</span>
+      </header>
+
+      <section class="card">
+        <div class="row">
+          <span class="label">Current tab</span>
+          <span id="tab-host" class="value">—</span>
+        </div>
+        <div class="row">
+          <span class="label">Site access</span>
+          <span id="permission-state" class="value">Active tab only</span>
+        </div>
+        <div class="row">
+          <span class="label">AI engine</span>
+          <span class="value muted">Not configured</span>
+        </div>
+      </section>
+
+      <div id="error-box" class="error-box" hidden></div>
+
+      <div class="actions">
+        <button id="toggle-window-btn" type="button" class="btn primary">
+          Show Floating Window
+        </button>
+
+        <div class="control-row">
+          <button id="start-btn" type="button" class="btn secondary">Start Audio</button>
+          <button id="pause-btn" type="button" class="btn secondary" disabled>Pause</button>
+          <button id="stop-btn" type="button" class="btn danger" disabled>Stop</button>
+        </div>
+
+        <button id="grant-site-btn" type="button" class="btn ghost" hidden>
+          Allow Persistent Access on This Site
+        </button>
+      </div>
+
+      <p class="notice">
+        Audio capture starts only when you click Start. Normal tab playback is preserved.
+        Raw audio is not saved.
+      </p>
+
+      <footer class="popup-footer">
+        <a href="https://leojung7.github.io/VI/" target="_blank" rel="noopener noreferrer">
+          Open VI Website ↗
+        </a>
+        <span id="ext-version">v0.1.0</span>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

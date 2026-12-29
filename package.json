@@ -1,0 +1,37 @@
+{
+  "name": "vi-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VI (Video Intelligence) — Website-first AI video intelligence platform",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "ai-engine",
+    "website",
+    "extension"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "dev:website": "npm run dev --workspace=@vi/website",
+    "build:shared": "npm run build --workspace=@vi/shared",
+    "build:ai-engine": "npm run build --workspace=@vi/ai-engine",
+    "build:website": "npm run build --workspace=@vi/website",
+    "build:extension": "npm run generate:icons && npm run build --workspace=@vi/extension",
+    "build": "npm run build:shared && npm run build:ai-engine && npm run build:website && npm run build:extension",
+    "typecheck": "npm run typecheck --workspace=@vi/shared && npm run typecheck --workspace=@vi/ai-engine && npm run typecheck --workspace=@vi/website && npm run typecheck --workspace=@vi/extension",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "validate:extension": "node scripts/validate-extension.mjs",
+    "clean": "node scripts/clean.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  }
+}

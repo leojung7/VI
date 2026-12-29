@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "VI — Video Intelligence",
+  "short_name": "VI",
+  "version": "0.1.0",
+  "description": "Your AI companion for every video. User-activated floating workspace and authorized tab audio capture for original video sites.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "VI — Video Intelligence",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "tabCapture",
+    "scripting",
+    "storage",
+    "offscreen"
+  ],
+  "optional_host_permissions": [
+    "https://*.youtube.com/*",
+    "https://*.vimeo.com/*",
+    "https://*.twitch.tv/*",
+    "https://*.nicovideo.jp/*",
+    "https://*.bilibili.com/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://leojung7.github.io/VI/*",
+      "http://localhost:5173/VI/*",
+      "http://127.0.0.1:5173/VI/*",
+      "http://localhost:4173/VI/*",
+      "http://127.0.0.1:4173/VI/*"
+    ]
+  }
+}

@@ -424,3 +424,26 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+
+# --- VI Platform (Node / Vite / TypeScript / Extension / Playwright) ---
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment & secrets (never commit keys)
+.env
+.env.*
+!.env.example
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/
+
+# Extension packaging artifacts
+*.crx
+*.pem
+*.zip

@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "src",
+    "composite": true,
+    "types": ["chrome"]
+  },
+  "references": [
+    { "path": "../shared" },
+    { "path": "../ai-engine" }
+  ],
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}
