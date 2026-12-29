@@ -23,6 +23,9 @@ if (!window.__viContentScriptLoaded) {
   let currentPrefs: FloatingWindowPreferences = { ...DEFAULT_FLOATING_WINDOW_PREFERENCES };
   let currentSession: CaptureSessionInfo = createIdleCaptureSession();
   const localNotes: UserNote[] = [];
+  let lastPushedUrl = '';
+  let lastPushedState: PlaybackState = 'unknown';
+  let lastPushedTimeMs: number | null = null;
 
   function detectVideoState(): {
     hasVideoElement: boolean;
@@ -48,9 +51,20 @@ if (!window.__viContentScriptLoaded) {
 
   function pushMetadata(): void {
     const info = detectVideoState();
+    const url = window.location.href;
+    const changed =
+      url !== lastPushedUrl ||
+      info.playbackState !== lastPushedState ||
+      info.currentTimeMs !== lastPushedTimeMs;
+    if (!changed) return;
+
+    lastPushedUrl = url;
+    lastPushedState = info.playbackState;
+    lastPushedTimeMs = info.currentTimeMs;
+
     void sendRuntimeMessage({
       type: 'vi:page-metadata',
-      pageUrl: window.location.href,
+      pageUrl: url,
       pageTitle: document.title,
       playbackState: info.playbackState,
       currentTimeMs: info.currentTimeMs,
@@ -182,14 +196,19 @@ if (!window.__viContentScriptLoaded) {
         sendResponse({ ok: true });
         return false;
 
-      case 'vi:capture-state-updated':
+      case 'vi:capture-state-updated': {
+        const prevState = currentSession.state;
         currentSession = rawMessage.session;
-        if (currentSession.state === 'active' || currentSession.state === 'requesting') {
+        const justEnteredActive =
+          (prevState === 'idle' || prevState === 'error') &&
+          (currentSession.state === 'requesting' || currentSession.state === 'active');
+        if (justEnteredActive) {
           mountOrToggleWindow(true);
         }
         floatingWindow?.updateState({ session: currentSession });
         sendResponse({ ok: true });
         return false;
+      }
 
       case 'vi:preferences-updated':
         currentPrefs = rawMessage.preferences;

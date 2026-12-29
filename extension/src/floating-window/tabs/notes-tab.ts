@@ -18,7 +18,7 @@ export function renderNotesTab(state: FloatingWindowState): string {
   return `
     <form data-vi-note-form>
       <label class="vi-field">
-        <span>Add timestamped note (${formatTimeMs(state.currentTimeMs)})</span>
+        <span>Add timestamped note (<span data-vi-note-timestamp>${formatTimeMs(state.currentTimeMs)}</span>)</span>
         <textarea class="vi-textarea" name="content" placeholder="Write a takeaway or phrase to remember..."></textarea>
       </label>
       <button type="submit" class="vi-btn primary">Save Note</button>

@@ -9,7 +9,7 @@ import {
   type ExtensionMessage,
   type WebsiteToExtensionResponse,
 } from '@vi/shared';
-import { CaptureController } from '../audio/capture-controller';
+import { CaptureController, createIdleCaptureSession } from '../audio/capture-controller';
 import { sendTabMessage } from '../messaging';
 import { loadPreferences, savePreferences } from '../services/preferences';
 import { SessionService } from '../services/session-service';
@@ -228,13 +228,15 @@ async function startTabCapture(tabId?: number, mockMode = false): Promise<Captur
     broadcastCaptureState(activeSession);
     return activeSession;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Tab capture failed.';
-    const code = /permission|gesture|invoked/i.test(msg)
-      ? 'USER_GESTURE_REQUIRED'
-      : 'PERMISSION_DENIED';
+    const rawMsg = err instanceof Error ? err.message : 'Tab capture failed.';
+    const needsToolbarGesture = /not been invoked|permission|gesture|invoked/i.test(rawMsg);
+    const code = needsToolbarGesture ? 'USER_GESTURE_REQUIRED' : 'PERMISSION_DENIED';
+    const message = needsToolbarGesture
+      ? 'Click the VI icon in Chrome\'s toolbar on this tab and press "Start Audio" to authorize tab audio capture.'
+      : rawMsg;
     const failed = captureController.fail({
       code,
-      message: msg,
+      message,
       recoverable: true,
       timestamp: Date.now(),
     });
@@ -288,8 +290,11 @@ async function stopTabCapture(reasonError?: CaptureSessionInfo['error']): Promis
   await sessionService.stopProcessing();
 
   if (!current.isMockMode) {
-    chrome.runtime.sendMessage({ type: 'vi:offscreen-stop' } satisfies ExtensionMessage, () => {
-      void chrome.runtime.lastError;
+    await new Promise<void>((resolve) => {
+      chrome.runtime.sendMessage({ type: 'vi:offscreen-stop' } satisfies ExtensionMessage, () => {
+        void chrome.runtime.lastError;
+        resolve();
+      });
     });
   }
 
@@ -323,12 +328,21 @@ chrome.tabs.onUpdated.addListener((updatedTabId, changeInfo) => {
   const session = captureController.getSession();
   if (session.tabId === updatedTabId && changeInfo.url && session.tabUrl) {
     try {
-      const oldOrigin = new URL(session.tabUrl).origin;
-      const newOrigin = new URL(changeInfo.url).origin;
-      if (oldOrigin !== newOrigin) {
+      const oldUrl = new URL(session.tabUrl);
+      const newUrl = new URL(changeInfo.url);
+      if (oldUrl.origin !== newUrl.origin) {
         void stopTabCapture({
           code: 'TAB_NAVIGATED',
           message: 'Tab navigated to a different website. Audio capture stopped for privacy.',
+          recoverable: true,
+          timestamp: Date.now(),
+        });
+      } else if (oldUrl.href !== newUrl.href) {
+        // Same-origin video navigation (e.g. YouTube SPA watch?v=A -> watch?v=B):
+        // Stop old session cleanly so stale transcript/session context does not carry over.
+        void stopTabCapture({
+          code: 'TAB_NAVIGATED',
+          message: 'Video page changed. Previous capture session was stopped cleanly.',
           recoverable: true,
           timestamp: Date.now(),
         });
@@ -421,10 +435,28 @@ chrome.runtime.onMessage.addListener((rawMessage: unknown, sender, sendResponse)
 
     case 'vi:get-status':
       void loadPreferences().then((preferences) => {
+        const requestedTabId = rawMessage.tabId ?? sender.tab?.id;
+        const activeSession = captureController.getSession();
+        // Scope session state to the requesting tab so Tab B never inherits Tab A's active capture indicator.
+        const scopedSession =
+          requestedTabId !== undefined &&
+          activeSession.tabId !== null &&
+          activeSession.tabId !== requestedTabId
+            ? createIdleCaptureSession()
+            : activeSession;
+        const otherTabActive =
+          requestedTabId !== undefined &&
+          activeSession.tabId !== null &&
+          activeSession.tabId !== requestedTabId &&
+          activeSession.state !== 'idle' &&
+          activeSession.state !== 'error';
+
         sendResponse({
           ok: true,
           data: {
-            session: captureController.getSession(),
+            session: scopedSession,
+            otherTabActive,
+            activeCaptureTabId: activeSession.tabId,
             preferences,
             context: sessionService.getContext(),
             mockMode: sessionService.isMockMode(),
@@ -486,8 +518,9 @@ chrome.runtime.onMessage.addListener((rawMessage: unknown, sender, sendResponse)
         if (typeof rawMessage.patch.enableMockPreview === 'boolean') {
           await sessionService.setMockMode(rawMessage.patch.enableMockPreview);
         }
-        const tabId = captureController.getSession().tabId ?? sender.tab?.id;
-        if (typeof tabId === 'number') {
+        const tabId = captureController.getSession().tabId;
+        // Skip echoing back to sender.tab.id (which already updated optimistically) to avoid wiping focus.
+        if (typeof tabId === 'number' && tabId !== sender.tab?.id) {
           void sendTabMessage(tabId, { type: 'vi:preferences-updated', preferences });
         }
         sendResponse({ ok: true, data: preferences });

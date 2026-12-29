@@ -82,8 +82,77 @@ export class FloatingWindow {
   }
 
   updateState(next: Partial<FloatingWindowState>): void {
-    this.state = { ...this.state, ...next };
+    const prev = this.state;
+    this.state = { ...prev, ...next };
+
+    // Skip full re-render when echoed preferences match current preferences (prevents destroying
+    // active focus/typing right after clicking a tab or changing a control).
+    const prefsUnchanged =
+      next.preferences === undefined ||
+      JSON.stringify(next.preferences) === JSON.stringify(prev.preferences);
+
+    const onlyAudioLevelChanged =
+      prefsUnchanged &&
+      next.transcripts === undefined &&
+      next.translations === undefined &&
+      next.notes === undefined &&
+      next.currentTimeMs === undefined &&
+      next.session !== undefined &&
+      next.session.state === prev.session.state &&
+      next.session.isMockMode === prev.session.isMockMode &&
+      next.session.error?.message === prev.session.error?.message;
+
+    if (onlyAudioLevelChanged) {
+      this.patchAudioLevel(this.state.session.audioLevel);
+      return;
+    }
+
+    const onlyTimeChanged =
+      prefsUnchanged &&
+      next.session === undefined &&
+      next.transcripts === undefined &&
+      next.translations === undefined &&
+      next.notes === undefined &&
+      next.currentTimeMs !== undefined;
+
+    if (onlyTimeChanged) {
+      this.patchCurrentTime(this.state.currentTimeMs);
+      return;
+    }
+
+    if (
+      prefsUnchanged &&
+      next.session === undefined &&
+      next.transcripts === undefined &&
+      next.translations === undefined &&
+      next.notes === undefined &&
+      next.currentTimeMs === undefined
+    ) {
+      return;
+    }
+
     this.render();
+  }
+
+  private patchAudioLevel(level: number): void {
+    const fill = this.shadow.querySelector<HTMLElement>('.vi-meter-fill');
+    if (fill) {
+      const pct = Math.round(Math.min(1, Math.max(0, level)) * 100);
+      fill.style.width = `${pct}%`;
+    }
+  }
+
+  private patchCurrentTime(currentTimeMs: number | null): void {
+    const label = this.shadow.querySelector<HTMLElement>('[data-vi-note-timestamp]');
+    if (label) {
+      const totalSec =
+        typeof currentTimeMs === 'number' && Number.isFinite(currentTimeMs) && currentTimeMs >= 0
+          ? Math.floor(currentTimeMs / 1000)
+          : 0;
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      label.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
   }
 
   destroy(): void {
@@ -117,6 +186,11 @@ export class FloatingWindow {
   private render(): void {
     const mount = this.shadow.querySelector('.vi-mount');
     if (!mount) return;
+
+    // Preserve in-progress Notes textarea draft/focus if a background state update triggers re-render.
+    const prevTextarea = this.shadow.querySelector<HTMLTextAreaElement>('textarea[name="content"]');
+    const savedDraft = prevTextarea ? prevTextarea.value : null;
+    const savedFocused = prevTextarea ? this.shadow.activeElement === prevTextarea : false;
 
     const { preferences, session } = this.state;
     this.host.style.setProperty('--vi-font-size', `${preferences.fontSizePx}px`);
@@ -218,6 +292,16 @@ export class FloatingWindow {
     `;
 
     this.bindEvents();
+
+    if (savedDraft !== null && savedDraft.length > 0) {
+      const nextTextarea = this.shadow.querySelector<HTMLTextAreaElement>('textarea[name="content"]');
+      if (nextTextarea) {
+        nextTextarea.value = savedDraft;
+        if (savedFocused) {
+          nextTextarea.focus();
+        }
+      }
+    }
   }
 
   private bindEvents(): void {
@@ -300,8 +384,8 @@ export class FloatingWindow {
         const textarea = noteForm.querySelector('textarea');
         const value = textarea?.value.trim() ?? '';
         if (!value) return;
-        this.actions.addNote(value);
         if (textarea) textarea.value = '';
+        this.actions.addNote(value);
       });
     }
 

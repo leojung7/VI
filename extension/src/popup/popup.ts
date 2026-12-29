@@ -100,12 +100,18 @@ async function init(): Promise<void> {
     tabHostEl.textContent = 'No active tab';
   }
 
-  const statusRes = await sendRuntimeMessage<{ session: CaptureSessionInfo }>({
+  const statusRes = await sendRuntimeMessage<{
+    session: CaptureSessionInfo;
+    otherTabActive?: boolean;
+  }>({
     type: 'vi:get-status',
     tabId: currentTabId,
   });
   if (statusRes.ok && statusRes.data?.session) {
     renderSession(statusRes.data.session);
+    if (statusRes.data.otherTabActive) {
+      showError('Another browser tab currently has an active VI session. Stop it before starting capture on this tab.');
+    }
   }
 
   // Ensure constants reference is retained in bundle audit
@@ -176,6 +182,10 @@ grantSiteBtn.addEventListener('click', async () => {
 
 chrome.runtime.onMessage.addListener((msg: ExtensionMessage) => {
   if (msg?.type === 'vi:capture-state-updated') {
+    const incomingTabId = msg.session.tabId;
+    if (currentTabId !== undefined && incomingTabId !== null && incomingTabId !== currentTabId) {
+      return;
+    }
     renderSession(msg.session);
   }
 });

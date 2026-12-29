@@ -41,4 +41,15 @@ describe('CaptureController', () => {
     expect(res.error?.code).toBe('INVALID_STATE');
     expect(ctrl.markIdle().state).toBe('idle');
   });
+
+  it('tracks active tab ownership and resets cleanly on idle', () => {
+    const ctrl = new CaptureController();
+    const started = ctrl.beginRequest(77, 'https://www.youtube.com/watch?v=first');
+    expect(started.tabId).toBe(77);
+    ctrl.markActive();
+    const idle = ctrl.markIdle();
+    expect(idle.tabId).toBeNull();
+    expect(idle.tabUrl).toBeNull();
+    expect(idle.audioLevel).toBe(0);
+  });
 });
