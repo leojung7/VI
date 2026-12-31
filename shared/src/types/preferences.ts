@@ -1,3 +1,5 @@
+import { normalizeSourceLanguage, type SourceLanguageCode, type TargetLanguageCode } from './languages.js';
+
 export type FloatingWindowMode = 'compact' | 'expanded' | 'minimized';
 
 export type FloatingWindowTab =
@@ -24,12 +26,16 @@ export interface FloatingWindowPreferences {
   mode: FloatingWindowMode;
   activeTab: FloatingWindowTab;
   showOriginalText: boolean;
+  showTranslatedText: boolean;
   fontSizePx: number;
   backgroundOpacity: number;
   position: WindowPosition;
   expandedSize: WindowSize;
-  sourceLanguage: string;
-  targetLanguage: string;
+  sourceLanguage: SourceLanguageCode;
+  targetLanguage: TargetLanguageCode;
+  /** Configurable backend WebSocket base URL (e.g. ws://localhost:8787 or wss://api.example.com). */
+  backendUrl: string;
+  /** Optional development-only mock preview flag. Ignored in production mode. */
   enableMockPreview: boolean;
 }
 
@@ -37,14 +43,27 @@ export const DEFAULT_FLOATING_WINDOW_PREFERENCES: FloatingWindowPreferences = {
   mode: 'compact',
   activeTab: 'subtitle',
   showOriginalText: true,
+  showTranslatedText: true,
   fontSizePx: 15,
   backgroundOpacity: 0.9,
   position: { right: 24, bottom: 72 },
-  expandedSize: { width: 420, height: 500 },
-  sourceLanguage: 'ja',
+  expandedSize: { width: 430, height: 520 },
+  sourceLanguage: 'ko-KR',
   targetLanguage: 'en',
+  backendUrl: '',
   enableMockPreview: false,
 };
+
+export function isValidBackendUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'ws:' || parsed.protocol === 'wss:';
+  } catch {
+    return false;
+  }
+}
 
 export function clampPreferences(
   input: Partial<FloatingWindowPreferences>,
@@ -95,6 +114,10 @@ export function clampPreferences(
       ? Math.min(720, Math.max(340, Math.round(input.expandedSize.height)))
       : DEFAULT_FLOATING_WINDOW_PREFERENCES.expandedSize.height;
 
+  const rawBackendUrl = typeof input.backendUrl === 'string' ? input.backendUrl.trim() : '';
+  const backendUrl =
+    rawBackendUrl === '' || isValidBackendUrl(rawBackendUrl) ? rawBackendUrl : '';
+
   return {
     mode,
     activeTab,
@@ -102,18 +125,17 @@ export function clampPreferences(
       typeof input.showOriginalText === 'boolean'
         ? input.showOriginalText
         : DEFAULT_FLOATING_WINDOW_PREFERENCES.showOriginalText,
+    showTranslatedText:
+      typeof input.showTranslatedText === 'boolean'
+        ? input.showTranslatedText
+        : DEFAULT_FLOATING_WINDOW_PREFERENCES.showTranslatedText,
     fontSizePx,
     backgroundOpacity,
     position: { right, bottom },
     expandedSize: { width, height },
-    sourceLanguage:
-      typeof input.sourceLanguage === 'string' && input.sourceLanguage.trim().length > 0
-        ? input.sourceLanguage.trim().slice(0, 12)
-        : DEFAULT_FLOATING_WINDOW_PREFERENCES.sourceLanguage,
-    targetLanguage:
-      typeof input.targetLanguage === 'string' && input.targetLanguage.trim().length > 0
-        ? input.targetLanguage.trim().slice(0, 12)
-        : DEFAULT_FLOATING_WINDOW_PREFERENCES.targetLanguage,
+    sourceLanguage: normalizeSourceLanguage(input.sourceLanguage),
+    targetLanguage: 'en',
+    backendUrl,
     enableMockPreview:
       typeof input.enableMockPreview === 'boolean'
         ? input.enableMockPreview

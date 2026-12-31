@@ -1,8 +1,10 @@
 import type { CaptureControlAction, CaptureSessionInfo } from '../types/capture.js';
+import type { SourceLanguageCode } from '../types/languages.js';
 import type { FloatingWindowPreferences } from '../types/preferences.js';
 import type {
   PlaybackState,
   TranscriptSegment,
+  TranslationPipelineStatus,
   TranslationSegment,
   UserNote,
 } from '../types/video.js';
@@ -77,9 +79,31 @@ export type ExtensionMessage =
       transcript: TranscriptSegment[];
       translations: TranslationSegment[];
     }
+  | {
+      type: 'vi:translation-status';
+      status: TranslationPipelineStatus;
+      detail?: string;
+      detectedLanguage?: string;
+    }
+  | {
+      type: 'vi:audio-pcm-chunk';
+      tabId: number;
+      sequence: number;
+      /** Base64-encoded PCM16 mono 16kHz frame (never persisted). */
+      data: string;
+      durationMs: number;
+    }
+  | {
+      type: 'vi:offscreen-start';
+      streamId: string;
+      tabId: number;
+      tabUrl: string;
+      streamPcm?: boolean;
+    }
+  | { type: 'vi:source-language-change'; sourceLanguage: SourceLanguageCode }
+  | { type: 'vi:backend-token-set'; token: string }
   | { type: 'vi:mock-demo-toggle'; enabled: boolean }
   | { type: 'vi:note-add'; note: Omit<UserNote, 'id' | 'createdAt' | 'updatedAt'> }
-  | { type: 'vi:offscreen-start'; streamId: string; tabId: number; tabUrl: string }
   | { type: 'vi:offscreen-pause' }
   | { type: 'vi:offscreen-resume' }
   | { type: 'vi:offscreen-stop' }

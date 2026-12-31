@@ -3,6 +3,7 @@
   "references": [
     { "path": "./shared" },
     { "path": "./ai-engine" },
+    { "path": "./backend" },
     { "path": "./website" },
     { "path": "./extension" }
   ]

@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   ALLOWED_WEBSITE_ORIGINS,
   PROTOCOL_VERSION,
+  STREAM_PROTOCOL_VERSION,
   clampPreferences,
   isAllowedWebsiteOrigin,
+  isClientStreamMessage,
   isExtensionMessage,
+  isValidBackendUrl,
   isWebsiteToExtensionMessage,
+  normalizeSourceLanguage,
+  toDeepLSourceLang,
+  toDeepLTargetLang,
   validateVideoUrl,
 } from './index.js';
 
@@ -101,5 +107,63 @@ describe('clampPreferences', () => {
     expect(prefs.backgroundOpacity).toBe(0.45);
     expect(prefs.position).toEqual({ right: 8, bottom: 8 });
     expect(prefs.expandedSize).toEqual({ width: 320, height: 720 });
+  });
+});
+
+describe('multilingual language contracts & stream protocol', () => {
+  it('normalizes legacy and BCP-47 source language codes', () => {
+    expect(normalizeSourceLanguage('ko')).toBe('ko-KR');
+    expect(normalizeSourceLanguage('ko-KR')).toBe('ko-KR');
+    expect(normalizeSourceLanguage('ja')).toBe('ja-JP');
+    expect(normalizeSourceLanguage('ja-JP')).toBe('ja-JP');
+    expect(normalizeSourceLanguage('auto')).toBe('auto');
+    expect(toDeepLSourceLang('ko-KR')).toBe('KO');
+    expect(toDeepLSourceLang('ja-JP')).toBe('JA');
+    expect(toDeepLTargetLang('en')).toBe('EN-US');
+  });
+
+  it('validates backend WebSocket URLs strictly', () => {
+    expect(isValidBackendUrl('ws://localhost:8787')).toBe(true);
+    expect(isValidBackendUrl('wss://api.example.com')).toBe(true);
+    expect(isValidBackendUrl('http://localhost:8787')).toBe(false);
+    expect(isValidBackendUrl('javascript:alert(1)')).toBe(false);
+  });
+
+  it('validates ClientStreamMessage payloads', () => {
+    expect(
+      isClientStreamMessage({
+        type: 'session:start',
+        protocolVersion: STREAM_PROTOCOL_VERSION,
+        sessionId: 's1',
+        sourceLanguage: 'ko-KR',
+        targetLanguage: 'en',
+        sampleRateHz: 16000,
+        channels: 1,
+        encoding: 'LINEAR16',
+      }),
+    ).toBe(true);
+
+    expect(
+      isClientStreamMessage({
+        type: 'session:start',
+        protocolVersion: 99,
+        sessionId: 's1',
+        sourceLanguage: 'ko-KR',
+        targetLanguage: 'en',
+        sampleRateHz: 16000,
+        channels: 1,
+        encoding: 'LINEAR16',
+      }),
+    ).toBe(false);
+
+    expect(
+      isClientStreamMessage({
+        type: 'audio:chunk',
+        sessionId: 's1',
+        sequence: 0,
+        data: 'AAAA',
+        durationMs: 250,
+      }),
+    ).toBe(true);
   });
 });

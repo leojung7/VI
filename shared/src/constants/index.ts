@@ -58,7 +58,8 @@ export const SUPPORTED_VIDEO_PLATFORMS = [
   },
 ] as const;
 
-export const DEFAULT_SOURCE_LANGUAGE = 'ja';
+export const DEFAULT_SOURCE_LANGUAGE = 'ko-KR';
 export const DEFAULT_TARGET_LANGUAGE = 'en';
 export const MAX_RECENT_DIALOGUE_SEGMENTS = 12;
 export const EXTENSION_PING_TIMEOUT_MS = 1200;
+export const STORAGE_KEY_BACKEND_TOKEN = 'vi.backend.token.v1';

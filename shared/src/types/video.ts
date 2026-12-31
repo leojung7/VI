@@ -1,19 +1,41 @@
+import type { SourceLanguageCode, TargetLanguageCode } from './languages.js';
+
 export type SegmentId = string;
 
 export type PlaybackState = 'unknown' | 'playing' | 'paused' | 'ended' | 'buffering';
 
 export type SegmentStatus = 'partial' | 'finalized';
 
+export type TranslationPipelineStatus =
+  | 'idle'
+  | 'connecting'
+  | 'listening'
+  | 'transcribing'
+  | 'translating'
+  | 'active'
+  | 'paused'
+  | 'reconnecting'
+  | 'error'
+  | 'stopped';
+
 export interface TranscriptSegment {
   id: SegmentId;
+  /** Optional alias matching unified VideoContext schema. */
+  segmentId?: SegmentId;
+  videoId?: string;
+  sessionId?: string;
   /** Start timestamp in milliseconds relative to video playback or capture session. */
   startMs: number;
   /** End timestamp in milliseconds relative to video playback or capture session. */
   endMs: number;
   text: string;
   language: string;
+  sourceLanguage?: SourceLanguageCode | string;
+  targetLanguage?: TargetLanguageCode;
   status: SegmentStatus;
+  isFinal?: boolean;
   speaker?: string;
+  speakerId?: string;
   confidence?: number;
   /** True when produced by a development mock provider instead of real speech recognition. */
   isMock?: boolean;
@@ -23,14 +45,23 @@ export interface TranscriptSegment {
 
 export interface TranslationSegment {
   id: SegmentId;
+  segmentId?: SegmentId;
   sourceSegmentId: SegmentId;
+  videoId?: string;
+  sessionId?: string;
   sourceLanguage: string;
   targetLanguage: string;
   sourceText: string;
+  originalText?: string;
   translatedText: string;
   startMs: number;
   endMs: number;
+  startTime?: number;
+  endTime?: number;
   status: SegmentStatus;
+  isFinal?: boolean;
+  speakerId?: string;
+  confidence?: number;
   providerId: string;
   /** True when produced by a development mock provider instead of real translation. */
   isMock?: boolean;
@@ -82,6 +113,7 @@ export interface VideoContext {
   pageUrl: string;
   pageTitle?: string;
   videoId?: string;
+  sessionId?: string;
   platformId?: string;
   currentTimeMs: number | null;
   playbackState: PlaybackState;

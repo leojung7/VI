@@ -14,6 +14,7 @@ export default defineConfig({
     include: [
       'shared/src/**/*.test.ts',
       'ai-engine/src/**/*.test.ts',
+      'backend/src/**/*.test.ts',
       'extension/src/**/*.test.ts',
       'website/src/**/*.test.ts',
     ],
