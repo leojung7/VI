@@ -37,7 +37,7 @@ export function ProductPreview() {
               <span style={{ color: 'var(--accent)' }}>●</span> VI Floating Workspace
             </span>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              JA → EN · Shadow DOM
+              KO / JA → EN · Shadow DOM
             </span>
           </div>
 

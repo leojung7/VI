@@ -5,37 +5,38 @@
 ```text
 VI/
 ├── website/          React + TypeScript + Vite website (GitHub Pages target)
-├── extension/        Chrome Manifest V3 extension + Shadow DOM floating window
-├── shared/           Shared TypeScript types, constants, URL validator, typed messaging
-├── ai-engine/        Provider-independent AI capability interfaces & context services
+├── extension/        Chrome Manifest V3 extension + Shadow DOM floating window + PCM16 tap
+├── backend/          Secure Node.js WebSocket server (Google Cloud STT v1 + DeepL API v2)
+├── shared/           Shared TypeScript types, language codes (auto/ko-KR/ja-JP/en), protocols
+├── ai-engine/        Provider-independent ASR/translation providers & MultilingualTranslationPipeline
 ├── docs/             Technical documentation
-├── scripts/          Icon generation, extension validator, cleanup scripts
+├── scripts/          Icon generation, extension validator & secret scan, cleanup scripts
 ├── tests/e2e/        Playwright website integration tests
 └── .github/workflows CI and GitHub Pages deployment workflows
 ```
 
-## Component Interaction
+## Real-Time Multilingual Pipeline (Korean & Japanese → English)
 
 ```mermaid
 flowchart LR
-  User["User"] --> Web["VI Website (GitHub Pages)"]
-  Web -->|"Validates & opens new tab"| VideoSite["Original Video Website"]
-  Web -.->|"externally_connectable (optional)"| SW["Extension Background SW"]
-  User -->|"Toolbar popup / explicit gesture"| Popup["Extension Popup"]
-  Popup --> SW
-  SW -->|"scripting.executeScript"| CS["Content Script"]
-  CS --> FW["Shadow DOM Floating Window"]
-  SW -->|"tabCapture.getMediaStreamId"| Off["Offscreen Document"]
-  Off -->|"getUserMedia (tab) -> AudioContext.destination"| Speakers["Normal Playback Preserved"]
-  SW --> AI["ai-engine (SessionService / Context / Providers)"]
-  AI -.->|"Future secure backend proxy"| Cloud["Cloud ASR / Translation / LLM"]
+  Tab["Video Tab (YouTube / Vimeo / Twitch / HTML5)"] -->|"tabCapture streamId"| Off["Offscreen Document"]
+  Off -->|"AudioContext.destination"| Speakers["Original Audio Preserved"]
+  Off -->|"16kHz Mono PCM16 (Base64)"| SW["Extension Background SW"]
+  SW <-->|"WSS /v1/stream"| BE["VI Backend (Node.js + ws)"]
+  BE -->|"gRPC streamingRecognize"| STT["Google Cloud STT v1 (ko-KR / ja-JP / auto)"]
+  STT -->|"Interim + Final Transcript"| Pipe["MultilingualTranslationPipeline"]
+  Pipe -->|"Interim only (no API waste)"| SW
+  Pipe -->|"Final + recent dialogue context"| DeepL["DeepL API v2 (KO/JA -> EN-US)"]
+  DeepL -->|"translation:final"| SW
+  SW --> FW["Shadow DOM Floating Window"]
 ```
 
 ## Key Architectural Decisions
 
-1. **No video hosting/embedding:** Videos remain on their original websites.
-2. **Strict MV3 separation:** `background.js` runs as an ES module service worker; `content.js`, `offscreen.js`, and `popup.js` bundle cleanly as self-contained IIFEs via `extension/build.mjs`.
-3. **Shadow DOM isolation:** Website CSS cannot break the floating window, and VI styles cannot leak onto the host page.
-4. **Honest AI abstraction:** `UnconfiguredSpeechRecognitionProvider` and `UnconfiguredTranslationProvider` are defaults. Mock providers (`MockSpeechRecognitionProvider`, `MockTranslationProvider`) require explicit opt-in and label all outputs `[MOCK]` with `isMock: true`.
-5. **Reusable `VideoContext`:** Stable segment IDs prevent partial updates from downgrading or duplicating finalized transcripts. Vocabulary, notes, and future AI results share the same typed context model.
-6. **Future backend requirement:** Because GitHub Pages is static hosting and Chrome extensions are public bundles, secret API keys for Google Cloud Translation LLM, DeepL API, or multilingual LLMs must never be embedded client-side. A secure backend proxy is required before enabling cloud translation.
+1. **One unified multilingual architecture:** `ko-KR`, `ja-JP`, and `auto` flow through the same `MultilingualTranslationPipeline`, `TranscriptService`, `VideoContextService`, and `BackendStreamSession`.
+2. **Translate only finalized segments:** Interim transcription updates provisional UI text immediately without burning translation API calls or flickering English subtitles.
+3. **Mid-sentence language lock in Auto Detect:** Once an utterance begins in a concrete language, it holds that language until finalized; manual selection always overrides auto-detection.
+4. **Zero client-side secrets:** Both `GOOGLE_APPLICATION_CREDENTIALS` and `DEEPL_API_KEY` exist exclusively on the `backend/` server.
+5. **Bounded audio buffering & backpressure:** Offscreen PCM queue drops oldest frames past ~2 s; backend enforces `MAX_BUFFER_BYTES`, `RATE_LIMIT_CHUNKS_PER_SEC`, `MAX_SESSIONS`, and idle timeouts.
+6. **Provider-independent contracts:** `StreamingAsrProvider` and `TranslationProvider` allow swapping Google Cloud STT or DeepL later without changing the extension or floating window.
+7. **Production mock guards:** `MockSpeechRecognitionProvider` and `MockTranslationProvider` accept `isProduction: true` and refuse to run in production builds.

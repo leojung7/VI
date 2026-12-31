@@ -58,9 +58,11 @@ test.describe('VI website under /VI/ GitHub Pages subpath', () => {
 
   test('shows honest capability status labels', async ({ page }) => {
     await page.goto('');
-    await expect(page.getByText('Mock Demo Only')).toBeVisible();
+    await expect(page.getByText('Credentials Required')).toBeVisible();
     await expect(page.getByText('Foundation Ready').first()).toBeVisible();
     await expect(page.getByText('Planned').first()).toBeVisible();
+    await expect(page.getByText(/Korean.*English/).first()).toBeVisible();
+    await expect(page.getByText(/Japanese.*English/).first()).toBeVisible();
   });
 
   test('avoids horizontal overflow on viewport', async ({ page }) => {

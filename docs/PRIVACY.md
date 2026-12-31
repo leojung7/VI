@@ -1,40 +1,36 @@
 # VI — Privacy & Security
 
-## Current Processing Reality
+## Honest Data Processing Statement
 
-In this initial implementation (`v0.1.0`):
+In this codebase (`Phase 3` architecture):
 
-- **No cloud AI provider is connected.** VI does not transmit captured audio or text to any external server.
-- **Mock Preview Mode** uses static in-memory sample strings flagged with `isMock: true` and prefixed `[MOCK]`.
-- When real **local** speech recognition or **cloud** translation is integrated in a future phase, this document and the in-app status indicators must be updated to state accurately where processing occurs.
+- **When no backend URL is configured** (the default), VI **does not transmit** audio or text to any external server.
+- **When a user configures a VI backend URL** with server-side `GOOGLE_APPLICATION_CREDENTIALS` and `DEEPL_API_KEY`:
+  1. Captured tab audio (16 kHz mono PCM16) streams over WebSocket (`ws://` for local dev, `wss://` required in production) to **your configured VI backend**.
+  2. The VI backend forwards live audio to **Google Cloud Speech-to-Text** for streaming transcription.
+  3. Finalized transcript text (plus up to 4 recent finalized segments for conversational context) is sent to **DeepL API v2** for English translation.
+  4. **Third-party retention depends on your provider plan & terms:**
+     - Google Cloud Speech-to-Text: standard Cloud STT does not use customer audio for training unless data logging opt-in is enabled; verify your GCP project settings.
+     - DeepL API Free (`:fx`): DeepL states texts may be processed per Free API terms; for strict non-retention guarantees, evaluate **DeepL API Pro** and review DeepL's current privacy documentation before processing sensitive content.
+- **VI backend logging:** The backend does **not** log raw audio bytes or transcript contents. It emits operational events only (startup readiness, error codes).
+- **Local storage:** The extension stores appearance/language preferences, optional `backendUrl`, and optional session token in `chrome.storage.local`. It never stores raw audio or provider API keys.
 
 ## Privacy-First Defaults
 
-- **No hidden audio capture:** Capture starts only after explicit user interaction (`Start Audio` / `Start`).
-- **No microphone capture:** VI captures only tab audio via `chrome.tabCapture`, never the microphone.
-- **Playback preserved:** The offscreen document routes captured tab audio straight to `AudioContext.destination`.
-- **No audio retention:** The offscreen document calculates normalized RMS audio levels in memory only; raw audio bytes are not written to disk or sent over the network.
-- **Automatic cleanup:** Audio capture stops automatically if the captured tab closes or navigates to a different origin.
-- **No DRM circumvention or video scraping:** VI does not extract video files or bypass protected playback controls.
-- **No embedded secrets:** No API keys exist in `website/`, `extension/`, `shared/`, `ai-engine/`, or Git history.
+- **No hidden audio capture:** Capture starts only after explicit user action (`Start Audio` / `Start Translation`).
+- **No microphone capture:** Tab audio only via `chrome.tabCapture`, never the microphone.
+- **Playback preserved:** Offscreen document routes captured audio directly to `AudioContext.destination`.
+- **Automatic cleanup:** Stopping, closing the tab, or navigating to another video URL terminates audio capture and closes the backend WebSocket session.
+- **No DRM circumvention or video scraping.**
+- **No API keys in frontend/extension/git:** `scripts/validate-extension.mjs` scans both `extension/dist/` and `website/dist/` for Google, OpenAI, GitHub, AWS, DeepL `:fx`, and private-key patterns.
 
 ## Chrome Extension Permissions & Justifications
 
 | Permission | Type | Justification |
 | --- | --- | --- |
-| `activeTab` | Required | Allows injecting the floating window and accessing the active tab only after an explicit user click on the VI toolbar icon. |
-| `tabCapture` | Required | Obtains a user-authorized tab audio stream ID for real-time audio processing while keeping normal playback intact. |
-| `scripting` | Required | Programmatically injects `content.js` on user activation instead of running content scripts on every webpage automatically. |
-| `storage` | Required | Persists floating window layout preferences (mode, position, size, opacity, font size, language settings) locally via `chrome.storage.local`. |
-| `offscreen` | Required | Chrome Manifest V3 requires an offscreen document to hold `AudioContext` and consume a `tabCapture` stream ID outside the ephemeral service worker. |
-| `optional_host_permissions` (`youtube.com`, `vimeo.com`, `twitch.tv`, `nicovideo.jp`, `bilibili.com`) | Optional | Requested only when the user explicitly opts in via the popup for persistent per-site access. No blanket `<all_urls>` access is requested. |
-
-## Externally Connectable Origins
-
-`manifest.json` restricts `externally_connectable.matches` strictly to:
-
-- `https://leojung7.github.io/VI/*`
-- `http://localhost:5173/VI/*` / `http://127.0.0.1:5173/VI/*` (local Vite dev)
-- `http://localhost:4173/VI/*` / `http://127.0.0.1:4173/VI/*` (local Vite preview)
-
-The background service worker validates both sender origin and message schema (`protocolVersion`) before responding.
+| `activeTab` | Required | Active-tab access only after explicit toolbar click. |
+| `tabCapture` | Required | User-authorized tab audio stream ID for real-time capture. |
+| `scripting` | Required | Programmatic `content.js` injection on user activation. |
+| `storage` | Required | Local preferences, configurable backend URL, and optional session token. |
+| `offscreen` | Required | MV3 offscreen document for `AudioContext`, playback routing, and PCM16 downsampling. |
+| `optional_host_permissions` | Optional | Opt-in per-site access for YouTube, Vimeo, Twitch, Niconico, and Bilibili. |

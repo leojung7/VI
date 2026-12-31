@@ -3,36 +3,37 @@
 **Your AI companion for every video.**  
 *Watch. Understand. Learn.*
 
-VI (formerly initialized as `youVIit`) is a **website-first AI video intelligence platform** initially focused on Japanese-to-English synchronized subtitles, transcripts, and learning workflows.
+VI (formerly initialized as `youVIit`) is a **website-first AI video intelligence platform** with a unified **Korean → English** (`ko-KR → en`) and **Japanese → English** (`ja-JP → en`) real-time translation pipeline.
 
 Instead of hosting or embedding third-party videos, users paste a video URL on the VI website, open the original site directly, and activate the lightweight Chrome extension for a Shadow DOM-isolated floating workspace.
 
 ## Project Structure
 
-- `website/` — React + TypeScript + Vite primary product website (deploys to [GitHub Pages](https://leojung7.github.io/VI/)).
-- `extension/` — Chrome Manifest V3 extension with user-activated tab audio capture (offscreen document) and a modular Shadow DOM floating window.
-- `shared/` — Shared TypeScript types, URL validator, constants, and typed internal/external messaging protocol.
-- `ai-engine/` — Provider-independent AI capability interfaces, `TranscriptService`, `VideoContextService`, and clearly labeled development mock providers.
+- `website/` — React + TypeScript + Vite primary product website ([live on GitHub Pages](https://leojung7.github.io/VI/)).
+- `extension/` — Chrome Manifest V3 extension with user-activated tab audio capture, 16 kHz PCM16 streaming tap, and a modular Shadow DOM floating window.
+- `backend/` — Secure Node.js WebSocket relay server bridging tab audio to **Google Cloud Speech-to-Text** streaming and finalized segments to **DeepL API v2**.
+- `shared/` — Shared TypeScript types, language contracts (`auto`, `ko-KR`, `ja-JP`, `en`), URL validator, internal/external/WebSocket protocols.
+- `ai-engine/` — Provider-independent `StreamingAsrProvider`, `TranslationProvider`, `DeepLTranslationProvider`, `MultilingualTranslationPipeline`, `TranscriptService`, and `VideoContextService`.
 - `docs/` — [Design](docs/DESIGN.md), [Architecture](docs/ARCHITECTURE.md), [Development](docs/DEVELOPMENT.md), [Deployment](docs/DEPLOYMENT.md), [Privacy](docs/PRIVACY.md), and [Testing](docs/TESTING.md).
-- `scripts/` — Icon generator, extension manifest/dist validator, and cleanup utilities.
+- `scripts/` — Icon generation, extension manifest validator & secret scanner, and cleanup scripts.
 
 ## Quick Start
 
 ```bash
 npm install
+npm run build
 npm run typecheck
 npm test
-npm run build
 npm run validate:extension
 ```
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for local website preview, Chrome Developer Mode loading, and Mock Preview testing.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) to configure `backend/.env` with `GOOGLE_APPLICATION_CREDENTIALS` and `DEEPL_API_KEY`, load `extension/dist` in Chrome, and connect to the backend.
 
 ## Development Status
 
-**Initial implementation (`v0.1.0`) — Pre-release:**
+**Phase 3 MVP Architecture Implemented — Credentials Required for Live AI:**
 
-- **Ready foundations:** Website & video URL launcher, GitHub Pages CI/CD, MV3 extension shell, Shadow DOM floating window (6 tabs), offscreen tab audio capture lifecycle, shared contracts, `TranscriptService`, and `VideoContextService`.
-- **Mock preview only:** Japanese-to-English live translation uses clearly labeled `[MOCK]` dev providers until a real ASR/translation engine and secure backend proxy are connected.
+- **Implemented & tested:** Website & video URL launcher (GitHub Pages live), shared multilingual contracts, `DeepLTranslationProvider`, `MultilingualTranslationPipeline`, secure WebSocket `backend/` server, rate limiting, auth verification, and secret scanning.
+- **Implemented, awaiting live credentials / manual Chrome verification:** Google Cloud Speech-to-Text streaming (`ko-KR`, `ja-JP`, `auto`), offscreen 16 kHz PCM16 capture streaming, live end-to-end subtitles in Chrome.
+- **Dev-only placeholder:** Opt-in Mock Preview (`[MOCK]` Korean/Japanese samples; disabled in production mode).
 - **Planned:** Ask VI AI, vocabulary & grammar explanations, video summaries/chapters, and semantic video search.
-- **Privacy note:** No API keys are stored client-side. No raw audio is saved or transmitted.

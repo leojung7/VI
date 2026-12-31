@@ -4,7 +4,7 @@ const AVAILABILITY_LABEL: Record<CapabilityAvailability, string> = {
   foundation_ready: 'Foundation Ready',
   mock_only: 'Mock Demo Only',
   planned: 'Planned',
-  unavailable: 'Unavailable',
+  unavailable: 'Credentials Required',
 };
 
 export function FeaturesSection() {

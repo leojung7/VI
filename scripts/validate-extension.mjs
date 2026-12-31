@@ -70,13 +70,15 @@ for (const match of externalMatches) {
   }
 }
 
-// 5. Simple secret/API key leak scan across built dist files
+// 5. Simple secret/API key leak scan across built dist files (extension + website if present)
 const secretPatterns = [
   /AIza[0-9A-Za-z\-_]{35}/,
   /sk-[A-Za-z0-9]{20,}/,
   /ghp_[A-Za-z0-9]{36}/,
   /gho_[A-Za-z0-9]{36}/,
   /AKIA[0-9A-Z]{16}/,
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:fx/,
+  /-----BEGIN (?:RSA |EC )?PRIVATE KEY-----/,
 ];
 
 function walkFiles(dir) {
@@ -92,11 +94,19 @@ function walkFiles(dir) {
   return out;
 }
 
-for (const file of walkFiles(distDir)) {
-  const content = readFileSync(file, 'utf8');
-  for (const pattern of secretPatterns) {
-    if (pattern.test(content)) {
-      errors.push(`Potential secret pattern (${pattern}) found in ${file}`);
+const dirsToScan = [distDir];
+const websiteDistDir = resolve(__dirname, '../website/dist');
+if (existsSync(websiteDistDir)) {
+  dirsToScan.push(websiteDistDir);
+}
+
+for (const dir of dirsToScan) {
+  for (const file of walkFiles(dir)) {
+    const content = readFileSync(file, 'utf8');
+    for (const pattern of secretPatterns) {
+      if (pattern.test(content)) {
+        errors.push(`Potential secret pattern (${pattern}) found in ${file}`);
+      }
     }
   }
 }

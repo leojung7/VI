@@ -85,8 +85,9 @@ export function Hero({
 
           <p className="hero-subtitle">
             Paste any video webpage URL to launch it on its original site. Activate VI through our
-            Chrome extension for a floating workspace with user-authorized tab audio capture,
-            synchronized subtitles, and modular AI learning tools.
+            Chrome extension for a floating workspace with user-authorized tab audio capture and a
+            unified <strong>Korean → English</strong> &amp; <strong>Japanese → English</strong>{' '}
+            real-time translation pipeline (requires the VI backend service for live AI).
           </p>
 
           <div className="launcher-card">

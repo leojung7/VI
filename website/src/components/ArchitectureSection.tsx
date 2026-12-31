@@ -42,8 +42,9 @@ export function ArchitectureSection() {
                 provider contracts strictly decoupled from UI code.
               </li>
               <li>
-                Planned translation candidates: Google Cloud Translation LLM, DeepL API, or a
-                multilingual LLM behind a future secure backend.
+                Phase 3 MVP translation pipeline: <strong>Korean (`ko-KR`) → English</strong> and{' '}
+                <strong>Japanese (`ja-JP`) → English</strong> via Google Cloud Speech-to-Text
+                streaming and DeepL API v2 on the secure <code>backend/</code> WebSocket server.
               </li>
             </ul>
             <div className="platform-pills" aria-label="Default optional permission platforms">
