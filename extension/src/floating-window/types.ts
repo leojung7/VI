@@ -2,7 +2,9 @@ import type {
   CaptureControlAction,
   CaptureSessionInfo,
   FloatingWindowPreferences,
+  SourceLanguageCode,
   TranscriptSegment,
+  TranslationPipelineStatus,
   TranslationSegment,
   UserNote,
 } from '@vi/shared';
@@ -10,6 +12,8 @@ import type {
 export interface FloatingWindowState {
   preferences: FloatingWindowPreferences;
   session: CaptureSessionInfo;
+  translationStatus: TranslationPipelineStatus;
+  translationDetail?: string;
   transcripts: TranscriptSegment[];
   translations: TranslationSegment[];
   notes: UserNote[];
@@ -18,6 +22,8 @@ export interface FloatingWindowState {
 
 export interface FloatingWindowActions {
   updatePreferences: (patch: Partial<FloatingWindowPreferences>) => void;
+  setSourceLanguage: (sourceLanguage: SourceLanguageCode) => void;
+  setBackendToken: (token: string) => void;
   controlCapture: (action: CaptureControlAction, mockMode?: boolean) => void;
   toggleMockPreview: (enabled: boolean) => void;
   addNote: (content: string) => void;

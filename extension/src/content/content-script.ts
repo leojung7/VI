@@ -4,6 +4,7 @@ import {
   type CaptureSessionInfo,
   type FloatingWindowPreferences,
   type PlaybackState,
+  type TranslationPipelineStatus,
   type UserNote,
 } from '@vi/shared';
 import { createIdleCaptureSession } from '../audio/capture-controller';
@@ -22,6 +23,8 @@ if (!window.__viContentScriptLoaded) {
   let floatingWindow: FloatingWindow | null = null;
   let currentPrefs: FloatingWindowPreferences = { ...DEFAULT_FLOATING_WINDOW_PREFERENCES };
   let currentSession: CaptureSessionInfo = createIdleCaptureSession();
+  let currentTranslationStatus: TranslationPipelineStatus = 'idle';
+  let currentTranslationDetail: string | undefined;
   const localNotes: UserNote[] = [];
   let lastPushedUrl = '';
   let lastPushedState: PlaybackState = 'unknown';
@@ -79,6 +82,8 @@ if (!window.__viContentScriptLoaded) {
         {
           preferences: currentPrefs,
           session: currentSession,
+          translationStatus: currentTranslationStatus,
+          translationDetail: currentTranslationDetail,
           transcripts: [],
           translations: [],
           notes: localNotes,
@@ -98,6 +103,14 @@ if (!window.__viContentScriptLoaded) {
             };
             floatingWindow?.updateState({ preferences: currentPrefs });
             void sendRuntimeMessage({ type: 'vi:preferences-update', patch });
+          },
+          setSourceLanguage: (sourceLanguage) => {
+            currentPrefs = { ...currentPrefs, sourceLanguage };
+            floatingWindow?.updateState({ preferences: currentPrefs });
+            void sendRuntimeMessage({ type: 'vi:source-language-change', sourceLanguage });
+          },
+          setBackendToken: (token) => {
+            void sendRuntimeMessage({ type: 'vi:backend-token-set', token });
           },
           controlCapture: (action, mockMode) => {
             void sendRuntimeMessage<CaptureSessionInfo>({
@@ -220,6 +233,16 @@ if (!window.__viContentScriptLoaded) {
         floatingWindow?.updateState({
           transcripts: rawMessage.transcript,
           translations: rawMessage.translations,
+        });
+        sendResponse({ ok: true });
+        return false;
+
+      case 'vi:translation-status':
+        currentTranslationStatus = rawMessage.status;
+        currentTranslationDetail = rawMessage.detail;
+        floatingWindow?.updateState({
+          translationStatus: currentTranslationStatus,
+          translationDetail: currentTranslationDetail,
         });
         sendResponse({ ok: true });
         return false;

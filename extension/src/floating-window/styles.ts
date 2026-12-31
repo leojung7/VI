@@ -218,8 +218,67 @@ export const FLOATING_WINDOW_CSS = `
 .vi-subtitle-ja {
   font-size: max(12px, calc(var(--vi-font-size) - 2px));
   color: #cbd5e1;
-  font-family: 'Noto Sans JP', Inter, sans-serif;
+  font-family: 'Noto Sans KR', 'Noto Sans JP', Inter, sans-serif;
   line-height: 1.45;
+  word-break: break-word;
+}
+
+.vi-subtitle-ja.interim {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.vi-subtitle-interim-note {
+  font-size: 11.5px;
+  color: #7dd3fc;
+  margin-bottom: 4px;
+}
+
+.vi-interim-tag {
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-left: 4px;
+}
+
+.vi-segment.interim {
+  border-style: dashed;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.vi-lang-select {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.vi-status-pill.connecting,
+.vi-status-pill.reconnecting {
+  color: var(--vi-warning);
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.vi-status-pill.listening,
+.vi-status-pill.transcribing,
+.vi-status-pill.translating {
+  color: var(--vi-accent);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.vi-status-pill.error {
+  color: var(--vi-danger);
+  background: rgba(248, 113, 113, 0.14);
 }
 
 .vi-empty {

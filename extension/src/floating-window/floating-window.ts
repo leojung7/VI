@@ -1,6 +1,8 @@
 import {
   DEFAULT_FLOATING_WINDOW_PREFERENCES,
+  SUPPORTED_SOURCE_LANGUAGES,
   type FloatingWindowTab,
+  type SourceLanguageCode,
 } from '@vi/shared';
 import { FLOATING_WINDOW_CSS } from './styles';
 import { escapeHtml, type FloatingWindowActions, type FloatingWindowState } from './types';
@@ -93,6 +95,8 @@ export class FloatingWindow {
 
     const onlyAudioLevelChanged =
       prefsUnchanged &&
+      next.translationStatus === undefined &&
+      next.translationDetail === undefined &&
       next.transcripts === undefined &&
       next.translations === undefined &&
       next.notes === undefined &&
@@ -109,6 +113,8 @@ export class FloatingWindow {
 
     const onlyTimeChanged =
       prefsUnchanged &&
+      next.translationStatus === undefined &&
+      next.translationDetail === undefined &&
       next.session === undefined &&
       next.transcripts === undefined &&
       next.translations === undefined &&
@@ -122,6 +128,8 @@ export class FloatingWindow {
 
     if (
       prefsUnchanged &&
+      next.translationStatus === undefined &&
+      next.translationDetail === undefined &&
       next.session === undefined &&
       next.transcripts === undefined &&
       next.translations === undefined &&
@@ -216,21 +224,46 @@ export class FloatingWindow {
         ? `width:${preferences.expandedSize.width}px;height:${preferences.expandedSize.height}px;`
         : '';
 
+    const trStatus = this.state.translationStatus;
+    const statusLabelMap: Record<string, string> = {
+      connecting: 'CONNECTING',
+      listening: 'LISTENING',
+      transcribing: 'TRANSCRIBING',
+      translating: 'TRANSLATING',
+      active: session.isMockMode ? 'MOCK' : 'ACTIVE',
+      paused: 'PAUSED',
+      reconnecting: 'RECONNECTING',
+      error: 'ERROR',
+      stopped: 'STOPPED',
+    };
     const statusLabel =
-      session.state === 'active'
-        ? session.isMockMode
-          ? 'MOCK'
-          : 'CAPTURING'
-        : session.state === 'paused'
-          ? 'PAUSED'
-          : session.state === 'requesting'
-            ? 'STARTING'
-            : session.state === 'error'
-              ? 'ERROR'
-              : 'IDLE';
+      session.isMockMode && session.state === 'active'
+        ? 'MOCK'
+        : trStatus !== 'idle' && statusLabelMap[trStatus]
+          ? statusLabelMap[trStatus]!
+          : session.state === 'active'
+            ? 'CAPTURING'
+            : session.state === 'paused'
+              ? 'PAUSED'
+              : session.state === 'requesting'
+                ? 'STARTING'
+                : session.state === 'error'
+                  ? 'ERROR'
+                  : 'IDLE';
 
-    const statusClass = session.isMockMode && session.state === 'active' ? 'mock' : session.state;
+    const statusClass =
+      session.isMockMode && session.state === 'active'
+        ? 'mock'
+        : trStatus !== 'idle'
+          ? trStatus
+          : session.state;
     const isExpanded = preferences.mode === 'expanded';
+    const langOptions = SUPPORTED_SOURCE_LANGUAGES.map(
+      (lang) =>
+        `<option value="${lang.code}" ${
+          preferences.sourceLanguage === lang.code ? 'selected' : ''
+        }>${lang.shortLabel} → EN</option>`,
+    ).join('');
 
     mount.innerHTML = `
       <div class="vi-shell ${preferences.mode}" style="${posStyle}${sizeStyle}" role="region" aria-label="VI Video Intelligence floating window">
@@ -276,13 +309,17 @@ export class FloatingWindow {
                 : session.state === 'paused'
                   ? `<button type="button" class="vi-btn primary" data-vi-capture="resume">Resume</button>`
                   : `<button type="button" class="vi-btn primary" data-vi-capture="start">${
-                      preferences.enableMockPreview ? 'Start Mock' : 'Start'
+                      preferences.enableMockPreview ? 'Start Mock' : 'Start Translation'
                     }</button>`
             }
             <button type="button" class="vi-btn danger" data-vi-capture="stop" ${
               session.state === 'idle' || session.state === 'error' ? 'disabled' : ''
             }>Stop</button>
           </div>
+
+          <select class="vi-lang-select" data-vi-setting="sourceLanguage" aria-label="Source language">
+            ${langOptions}
+          </select>
 
           <div class="vi-meter" aria-label="Tab audio level">
             <div class="vi-meter-fill" style="width:${Math.round(session.audioLevel * 100)}%"></div>
@@ -334,6 +371,14 @@ export class FloatingWindow {
               expandedSize: { ...DEFAULT_FLOATING_WINDOW_PREFERENCES.expandedSize },
             });
             break;
+          case 'save-token': {
+            const tokenInput = this.shadow.querySelector<HTMLInputElement>('[data-vi-action-input="backendToken"]');
+            if (tokenInput) {
+              this.actions.setBackendToken(tokenInput.value.trim());
+              tokenInput.value = '';
+            }
+            break;
+          }
           case 'close':
             this.actions.close();
             break;
@@ -361,16 +406,22 @@ export class FloatingWindow {
     });
 
     // Settings inputs
-    this.shadow.querySelectorAll<HTMLInputElement>('[data-vi-setting]').forEach((input) => {
+    this.shadow.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-vi-setting]').forEach((input) => {
       input.addEventListener('change', () => {
         const key = input.dataset['viSetting'];
-        if (key === 'showOriginalText') {
+        if (key === 'showOriginalText' && input instanceof HTMLInputElement) {
           this.actions.updatePreferences({ showOriginalText: input.checked });
+        } else if (key === 'showTranslatedText' && input instanceof HTMLInputElement) {
+          this.actions.updatePreferences({ showTranslatedText: input.checked });
         } else if (key === 'fontSizePx') {
           this.actions.updatePreferences({ fontSizePx: Number(input.value) });
         } else if (key === 'backgroundOpacity') {
           this.actions.updatePreferences({ backgroundOpacity: Number(input.value) });
-        } else if (key === 'enableMockPreview') {
+        } else if (key === 'sourceLanguage') {
+          this.actions.setSourceLanguage(input.value as SourceLanguageCode);
+        } else if (key === 'backendUrl') {
+          this.actions.updatePreferences({ backendUrl: input.value.trim() });
+        } else if (key === 'enableMockPreview' && input instanceof HTMLInputElement) {
           this.actions.toggleMockPreview(input.checked);
         }
       });

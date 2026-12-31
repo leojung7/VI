@@ -50,7 +50,7 @@ export class SessionService {
     }
   }
 
-  async startProcessing(sourceLanguage = 'ja', targetLanguage = 'en'): Promise<void> {
+  async startProcessing(sourceLanguage = 'ko-KR', targetLanguage = 'en'): Promise<void> {
     this.contextService.setLanguages(sourceLanguage, targetLanguage);
 
     if (!this.mockEnabled) {

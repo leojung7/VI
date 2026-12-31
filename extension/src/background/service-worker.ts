@@ -1,18 +1,22 @@
 import {
   ALLOWED_WEBSITE_ORIGINS,
   PROTOCOL_VERSION,
+  STORAGE_KEY_BACKEND_TOKEN,
   isAllowedWebsiteOrigin,
   isExtensionMessage,
+  isValidBackendUrl,
   isWebsiteToExtensionMessage,
   validateVideoUrl,
   type CaptureSessionInfo,
   type ExtensionMessage,
+  type TranslationPipelineStatus,
   type WebsiteToExtensionResponse,
 } from '@vi/shared';
 import { CaptureController, createIdleCaptureSession } from '../audio/capture-controller';
 import { sendTabMessage } from '../messaging';
 import { loadPreferences, savePreferences } from '../services/preferences';
 import { SessionService } from '../services/session-service';
+import { TranslationWsClient } from '../services/translation-ws-client';
 
 const OFFSCREEN_DOCUMENT_PATH = 'offscreen.html';
 const captureController = new CaptureController();
@@ -34,6 +38,59 @@ const sessionService = new SessionService({
     console.warn('[VI]', message);
   },
 });
+
+function broadcastTranslationStatus(status: TranslationPipelineStatus, detail?: string): void {
+  const tabId = captureController.getSession().tabId;
+  if (tabId !== null) {
+    void sendTabMessage(tabId, {
+      type: 'vi:translation-status',
+      status,
+      detail,
+    });
+  }
+}
+
+function broadcastTranscripts(): void {
+  const tabId = captureController.getSession().tabId;
+  if (tabId !== null) {
+    void sendTabMessage(tabId, {
+      type: 'vi:transcript-update',
+      transcript: sessionService.transcriptService.getTranscripts(),
+      translations: sessionService.transcriptService.getTranslations(),
+    });
+  }
+}
+
+const wsClient = new TranslationWsClient({
+  onStatus: (status, detail) => {
+    broadcastTranslationStatus(status, detail);
+  },
+  onInterimTranscript: (segment) => {
+    sessionService.contextService.addTranscript(segment);
+    broadcastTranscripts();
+  },
+  onFinalTranscript: (segment) => {
+    sessionService.contextService.addTranscript(segment);
+    broadcastTranscripts();
+  },
+  onFinalTranslation: (translation) => {
+    sessionService.contextService.addTranslation(translation);
+    broadcastTranscripts();
+  },
+  onError: (message) => {
+    console.warn('[VI backend]', message);
+  },
+});
+
+async function loadBackendToken(): Promise<string> {
+  try {
+    const res = await chrome.storage.local.get(STORAGE_KEY_BACKEND_TOKEN);
+    const val = res[STORAGE_KEY_BACKEND_TOKEN];
+    return typeof val === 'string' ? val.trim() : '';
+  } catch {
+    return '';
+  }
+}
 
 function updateBadge(session: CaptureSessionInfo): void {
   const badgeMap: Record<CaptureSessionInfo['state'], { text: string; color: string }> = {
@@ -194,6 +251,7 @@ async function startTabCapture(tabId?: number, mockMode = false): Promise<Captur
       });
     });
 
+    const streamPcm = !useMock && isValidBackendUrl(prefs.backendUrl);
     const offscreenResponse = await new Promise<{ ok: boolean; error?: string }>((resolve) => {
       chrome.runtime.sendMessage(
         {
@@ -201,6 +259,7 @@ async function startTabCapture(tabId?: number, mockMode = false): Promise<Captur
           streamId,
           tabId: tab.id!,
           tabUrl: tab.url ?? '',
+          streamPcm,
         } satisfies ExtensionMessage,
         (res?: { ok: boolean; error?: string }) => {
           if (chrome.runtime.lastError) {
@@ -224,8 +283,30 @@ async function startTabCapture(tabId?: number, mockMode = false): Promise<Captur
     }
 
     await sessionService.setMockMode(false);
+    sessionService.clear();
     const activeSession = captureController.markActive();
     broadcastCaptureState(activeSession);
+
+    if (streamPcm) {
+      const authToken = await loadBackendToken();
+      const sessionId = `vi-${tab.id}-${Date.now()}`;
+      const startRes = wsClient.start({
+        backendUrl: prefs.backendUrl,
+        sessionId,
+        sourceLanguage: prefs.sourceLanguage,
+        authToken: authToken || undefined,
+        videoTimeMs: sessionService.getContext().currentTimeMs,
+      });
+      if (!startRes.ok) {
+        broadcastTranslationStatus('error', startRes.error);
+      }
+    } else {
+      broadcastTranslationStatus(
+        'idle',
+        'Tab audio capture active. Configure a VI Backend WebSocket URL in Settings to enable live Korean/Japanese → English translation.',
+      );
+    }
+
     return activeSession;
   } catch (err) {
     const rawMsg = err instanceof Error ? err.message : 'Tab capture failed.';
@@ -252,6 +333,7 @@ async function pauseTabCapture(): Promise<CaptureSessionInfo> {
   if (session.isMockMode) {
     await sessionService.pauseProcessing();
   } else {
+    wsClient.pause();
     chrome.runtime.sendMessage({ type: 'vi:offscreen-pause' } satisfies ExtensionMessage, () => {
       void chrome.runtime.lastError;
     });
@@ -269,6 +351,7 @@ async function resumeTabCapture(): Promise<CaptureSessionInfo> {
   if (session.isMockMode) {
     await sessionService.resumeProcessing();
   } else {
+    wsClient.resume();
     chrome.runtime.sendMessage({ type: 'vi:offscreen-resume' } satisfies ExtensionMessage, () => {
       void chrome.runtime.lastError;
     });
@@ -288,6 +371,7 @@ async function stopTabCapture(reasonError?: CaptureSessionInfo['error']): Promis
   }
 
   await sessionService.stopProcessing();
+  wsClient.stop();
 
   if (!current.isMockMode) {
     await new Promise<void>((resolve) => {
@@ -534,6 +618,28 @@ chrome.runtime.onMessage.addListener((rawMessage: unknown, sender, sendResponse)
         sendResponse({ ok: true, data: { enabled: rawMessage.enabled } });
       })();
       return true;
+
+    case 'vi:source-language-change':
+      void savePreferences({ sourceLanguage: rawMessage.sourceLanguage }).then(() => {
+        sessionService.contextService.setLanguages(rawMessage.sourceLanguage, 'en');
+        wsClient.setSourceLanguage(rawMessage.sourceLanguage);
+        sendResponse({ ok: true, data: { sourceLanguage: rawMessage.sourceLanguage } });
+      });
+      return true;
+
+    case 'vi:backend-token-set':
+      void chrome.storage.local
+        .set({ [STORAGE_KEY_BACKEND_TOKEN]: rawMessage.token.trim() })
+        .then(() => sendResponse({ ok: true }));
+      return true;
+
+    case 'vi:audio-pcm-chunk': {
+      const session = captureController.getSession();
+      if (session.state === 'active' && !session.isMockMode && session.tabId === rawMessage.tabId) {
+        wsClient.sendAudioChunk(rawMessage.sequence, rawMessage.data, rawMessage.durationMs);
+      }
+      return false;
+    }
 
     case 'vi:page-metadata':
       sessionService.contextService.updatePageMetadata({
