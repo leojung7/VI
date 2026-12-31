@@ -29,6 +29,7 @@ jobs:
         run: |
           npm run build:shared
           npm run build:ai-engine
+          npm run build:backend
 
       - name: Typecheck all workspaces
         run: npm run typecheck
